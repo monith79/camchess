@@ -1,0 +1,17 @@
+{
+  "name": "CamChess — អុកចត្រង្គ",
+  "short_name": "CamChess",
+  "description": "Premium Khmer Chess (Ouk Chatrang). Play against the AI or friends online with chat, voice, and spectators.",
+  "lang": "en",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#241410",
+  "theme_color": "#241410",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

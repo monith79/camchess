@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CamChess — អុកចត្រង្គ</title>
+<meta name="description" content="CamChess — premium Khmer Chess (Ouk Chatrang). Play vs AI or friends online with chat, voice, and spectators.">
+<meta name="theme-color" content="#241410">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500&family=Noto+Sans+Khmer:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --lacquer:#241410; --obsidian:#14120F; --gold:#C9A227; --sand:#C8A27A;
+  --ivory:#F4EDE0; --board-dark:#3A2418; --check:#8A3B2A;
+}
+*{box-sizing:border-box; margin:0; padding:0;}
+body{
+  background:var(--lacquer); color:var(--ivory);
+  font-family:'Inter','Noto Sans Khmer',sans-serif; font-size:15px;
+  min-height:100vh; display:flex; flex-direction:column; align-items:center;
+}
+header{
+  display:flex; align-items:center; gap:16px; padding:22px 16px 14px;
+  width:100%; max-width:960px; justify-content:center;
+}
+.seal{width:52px; height:52px; flex:none;}
+.seal .petals{transform-origin:256px 256px;}
+.seal.thinking .petals{animation:spin 8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+@media (prefers-reduced-motion: reduce){.seal.thinking .petals{animation:none;}}
+.brand h1{
+  font-family:'Cormorant Garamond',Georgia,serif; font-weight:600;
+  font-size:30px; letter-spacing:.14em; color:var(--gold); line-height:1;
+}
+.brand p{font-family:'Noto Sans Khmer',sans-serif; font-size:13px; color:var(--sand); margin-top:4px; letter-spacing:.04em;}
+main{
+  display:flex; gap:26px; padding:8px 16px 40px; width:100%; max-width:960px;
+  justify-content:center; align-items:flex-start; flex-wrap:wrap;
+}
+.board-wrap{display:flex; flex-direction:column; align-items:center;}
+.board-frame{border:1px solid var(--gold); padding:14px 14px 32px 32px; background:var(--obsidian); position:relative; overflow:hidden;}
+.files{position:absolute; left:32px; right:14px; bottom:7px; display:grid; grid-template-columns:repeat(8,1fr); text-align:center;}
+.ranks{position:absolute; top:14px; bottom:32px; left:7px; width:18px; display:grid; grid-template-rows:repeat(8,1fr); align-items:center; text-align:center;}
+.files span,.ranks span{font-size:11px; color:var(--gold); opacity:.65; font-family:'Inter',sans-serif; letter-spacing:.05em;}
+.win-ov{
+  position:absolute; top:14px; right:14px; bottom:32px; left:32px; z-index:6; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; text-align:center;
+  background:rgba(20,18,15,.86); border:1px solid var(--gold);
+}
+.win-title{font-family:'Cormorant Garamond',Georgia,serif; font-weight:600; font-size:42px; letter-spacing:.16em; color:var(--gold); line-height:1;}
+.win-kh{font-family:'Noto Sans Khmer',sans-serif; font-size:15px; color:var(--sand); margin-top:8px;}
+.win-sub{font-size:18px; color:var(--ivory); margin-top:12px; letter-spacing:.05em;}
+.cf{position:absolute; top:-14px; width:10px; height:10px; z-index:7; pointer-events:none; animation:cffall linear forwards;}
+@keyframes cffall{to{transform:translateY(620px) rotate(540deg);}}
+@media (prefers-reduced-motion: reduce){.cf{display:none;}}
+.board{
+  display:grid; grid-template-columns:repeat(8,1fr); grid-template-rows:repeat(8,1fr);
+  width:min(84vw,520px); height:min(84vw,520px); position:relative;
+}
+.sq{position:relative; display:flex; align-items:center; justify-content:center; cursor:pointer;}
+.sq.light{background:var(--sand);}
+.sq.dark{background:var(--board-dark);}
+.bwrap{display:grid; grid-template-columns:auto 1fr; grid-template-rows:1fr auto;}
+.ranks{display:grid; grid-template-rows:repeat(8,1fr); width:14px; margin-right:5px;}
+.files{grid-column:2; display:grid; grid-template-columns:repeat(8,1fr); height:14px; margin-top:5px;}
+.ranks span,.files span{
+  display:flex; align-items:center; justify-content:center;
+  font-family:'Inter',sans-serif; font-size:10px; color:var(--gold); opacity:.65;
+}
+.sq.last{box-shadow:inset 0 0 0 100vmax rgba(201,162,39,.16);}
+.sq.sel{box-shadow:inset 0 0 0 2px var(--gold);}
+.sq.checked{box-shadow:inset 0 0 0 3px var(--check);}
+.sq .dot{
+  position:absolute; width:22%; height:22%; border-radius:50%;
+  background:var(--gold); opacity:.75; pointer-events:none;
+}
+.sq .ring{
+  position:absolute; inset:8%; border-radius:50%;
+  border:2.5px solid var(--gold); opacity:.85; pointer-events:none;
+}
+.sq svg{width:78%; height:78%; pointer-events:none;}
+.pc-w{color:var(--ivory);}
+.pc-b{color:var(--gold);}
+.g3{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;pointer-events:none;}
+.g3 span{font-family:Georgia,'Times New Roman',serif;line-height:1;font-size:min(6.6vw,40px);transform:translate(-2px,-3px);}
+.g3w span{color:#F7F1E4;text-shadow:1px 1px 0 #C4B9A5,2px 2px 0 #B3A896,3px 3px 0 #A29787,4px 4px 0 #918678,5px 5px 0 #807569,6px 6px 0 #6F645A,8px 10px 10px rgba(0,0,0,.45);}
+.g3b span{color:#D9B440;text-shadow:1px 1px 0 #A8871F,2px 2px 0 #97791C,3px 3px 0 #866B18,4px 4px 0 #755D15,5px 5px 0 #644F11,6px 6px 0 #53420E,8px 10px 10px rgba(0,0,0,.45);}
+span.g3x{position:absolute;top:3%;left:50%;transform:translateX(-50%);font-size:11px;color:#C9A227;text-shadow:none;}
+.caps .g3{width:26px;height:26px;}
+.caps .g3 span{font-size:19px;text-shadow:1px 1px 0 rgba(0,0,0,.35),3px 4px 5px rgba(0,0,0,.4);}
+.panel{
+  width:300px; max-width:92vw; display:flex; flex-direction:column; gap:14px;
+}
+.card{
+  background:var(--obsidian); border:1px solid rgba(201,162,39,.35);
+  padding:14px 16px;
+}
+.card h2{
+  font-family:'Cormorant Garamond',Georgia,serif; font-weight:600; font-size:16px;
+  letter-spacing:.1em; color:var(--sand); text-transform:uppercase; margin-bottom:10px;
+}
+.status{font-size:15px; line-height:1.55; min-height:44px;}
+.status .kh{font-family:'Noto Sans Khmer',sans-serif; color:var(--sand); font-size:13px; display:block;}
+.btnrow{display:flex; gap:8px; flex-wrap:wrap;}
+button{
+  background:transparent; border:1px solid var(--gold); color:var(--ivory);
+  font-family:'Inter',sans-serif; font-size:13px; letter-spacing:.03em;
+  padding:8px 14px; cursor:pointer; transition:background .15s,color .15s;
+}
+button:hover{background:var(--gold); color:var(--lacquer);}
+button:focus-visible{outline:2px solid var(--ivory); outline-offset:2px;}
+button.on{background:var(--gold); color:var(--lacquer);}
+button:disabled{opacity:.4; cursor:default;}
+button:disabled:hover{background:transparent; color:var(--ivory);}
+input{
+  background:var(--lacquer); border:1px solid rgba(201,162,39,.5); color:var(--ivory);
+  padding:8px 10px; font-family:'Inter',sans-serif; font-size:13px; width:130px;
+  letter-spacing:.12em; text-transform:uppercase;
+}
+input:focus{outline:none; border-color:var(--gold);}
+.clk{
+  flex:1; text-align:center; border:1px solid rgba(201,162,39,.35); padding:6px 4px;
+  font-size:16px; letter-spacing:.06em; font-variant-numeric:tabular-nums; color:var(--sand);
+}
+.clk.act{border-color:var(--gold); color:var(--gold);}
+.clk.low{color:var(--check); border-color:var(--check);}
+.rowlab{font-size:11px; letter-spacing:.12em; color:var(--sand); text-transform:uppercase; margin:10px 0 4px;}
+.hist{
+  max-height:220px; overflow-y:auto; font-size:13px; line-height:1.9;
+  font-family:'Inter','Noto Sans Khmer',sans-serif;
+}
+.hist div{display:flex; gap:10px; border-bottom:1px solid rgba(201,162,39,.12); padding:1px 2px;}
+.hist .n{color:var(--sand); width:26px; flex:none;}
+.hist .kh{font-family:'Noto Sans Khmer',sans-serif;}
+.caps{display:flex; flex-wrap:wrap; gap:2px; min-height:30px;}
+.caps svg{width:26px; height:26px;}
+.legend{font-size:12px; color:var(--sand); line-height:1.7;}
+footer{font-size:12px; color:var(--sand); opacity:.7; padding:0 16px 26px; text-align:center;}
+@media (max-width:920px){ main{flex-direction:column; align-items:center;} .panel{width:min(88vw,520px); max-width:none;} }
+</style>
+</head>
+<body>
+
+<header>
+  <svg class="seal" id="seal" viewBox="0 0 512 512" aria-hidden="true">
+    <circle cx="256" cy="256" r="175" fill="none" stroke="#C9A227" stroke-width="14"/>
+    <circle cx="256" cy="256" r="142" fill="none" stroke="#C9A227" stroke-width="5" opacity="0.4"/>
+    <g class="petals" fill="#C9A227">
+      <path d="M256 139 Q280 190 256 223 Q232 190 256 139 Z"/>
+      <path d="M256 139 Q280 190 256 223 Q232 190 256 139 Z" transform="rotate(45 256 256)"/>
+      <path d="M256 139 Q280 190 256 223 Q232 190 256 139 Z" transform="rotate(90 256 256)"/>
+      <path d="M256 139 Q280 190 256 223 Q232 190 256 139 Z" transform="rotate(135 256 256)"/>
+      <path d="M256 139 Q280 190 256 223 Q232 190 256 139 Z" transform="rotate(180 256 256)"/>
+      <path d="M256 139 Q280 190 256 223 Q232 190 256 139 Z" transform="rotate(225 256 256)"/>
+      <path d="M256 139 Q280 190 256 223 Q232 190 256 139 Z" transform="rotate(270 256 256)"/>
+      <path d="M256 139 Q280 190 256 223 Q232 190 256 139 Z" transform="rotate(315 256 256)"/>
+    </g>
+    <rect x="238" y="238" width="36" height="36" transform="rotate(45 256 256)" fill="#C9A227"/>
+  </svg>
+  <div class="brand">
+    <h1>CAMCHESS</h1>
+    <p>អុកចត្រង្គ · The royal game of Cambodia</p>
+  </div>
+</header>
+
+<main>
+  <div class="board-wrap">
+    <div class="board-frame">
+      <div class="bwrap">
+        <div class="ranks" id="ranksCol"></div>
+        <div class="board" id="board"></div>
+        <div></div>
+        <div class="files" id="filesRow"></div>
+      </div>
+      <div id="winOverlay" class="win-ov" style="display:none">
+        <div class="win-title" id="winTitle">CHECKMATE</div>
+        <div class="win-kh" id="winKh">អុកស្លាប់</div>
+        <div class="win-sub" id="winSub"></div>
+        <button id="btnAgain" style="margin-top:16px">Play again</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="card">
+      <h2>Game</h2>
+      <div class="status" id="status"></div>
+      <div class="btnrow" id="clocks" style="margin-top:8px;display:none">
+        <div class="clk" id="clkW">10:00</div>
+        <div class="clk" id="clkB">10:00</div>
+      </div>
+      <div class="btnrow" id="moveClockBox" style="margin-top:6px;display:none">
+        <div class="clk" id="clkM"></div>
+      </div>
+      <div class="btnrow" style="margin-top:10px">
+        <button id="btnNew">New game</button>
+        <button id="btnUndo">Undo</button>
+      </div>
+      <div class="btnrow" style="margin-top:8px">
+        <button id="btnDraw">Offer draw</button>
+        <button id="btnResign">Resign</button>
+      </div>
+      <div id="offerBox" style="display:none;margin-top:8px">
+        <div class="rowlab" id="offerMsg" style="margin-top:0"></div>
+        <div class="btnrow">
+          <button id="btnAcceptDraw">Accept draw</button>
+          <button id="btnDeclineDraw">Decline</button>
+        </div>
+      </div>
+      <div class="btnrow" style="margin-top:8px">
+        <button id="btnAI" class="on">Vs AI</button>
+        <button id="btnTwo">Two players</button>
+        <button id="btnOnline">Online</button>
+      </div>
+      <div class="rowlab">Clock</div>
+      <div class="btnrow" id="tcRow">
+        <button data-tc="0" class="on">None</button>
+        <button data-tc="300">5m</button>
+        <button data-tc="600">10m</button>
+        <button data-tc="900">15m</button>
+      </div>
+      <div class="rowlab">Move limit (vs people)</div>
+      <div class="btnrow" id="mtRow">
+        <button data-mt="0" class="on">Off</button>
+        <button data-mt="30">30s</button>
+        <button data-mt="60">60s</button>
+        <button data-mt="120">2m</button>
+      </div>
+      <div class="rowlab">AI level</div>
+      <div class="btnrow" id="aiRow">
+        <button data-d="1">Easy</button>
+        <button data-d="2">Medium</button>
+        <button data-d="3" class="on">Hard</button>
+      </div>
+    </div>
+    <div class="card" id="onlineCard" style="display:none">
+      <h2>Online</h2>
+      <div class="status" id="onStatus"></div>
+      <div class="btnrow" style="margin-top:10px">
+        <input id="myName" placeholder="Your name" maxlength="16" style="text-transform:none;letter-spacing:.03em;width:100%">
+      </div>
+      <div class="btnrow" style="margin-top:8px">
+        <button id="btnHost">Create game</button>
+      </div>
+      <div class="btnrow" style="margin-top:8px">
+        <input id="joinCode" placeholder="Room code" maxlength="6" autocomplete="off">
+        <button id="btnJoin">Join</button>
+      </div>
+      <div class="btnrow" id="voiceRow" style="margin-top:8px;display:none">
+        <button id="btnVoice">Start voice</button>
+      </div>
+      <audio id="remoteAudio" autoplay></audio>
+    </div>
+    <div class="card" id="chatCard" style="display:none">
+      <h2>Chat</h2>
+      <div class="hist" id="chatLog"></div>
+      <div class="btnrow" style="margin-top:8px">
+        <input id="chatIn" placeholder="Message…" maxlength="200" style="flex:1;width:auto;text-transform:none;letter-spacing:.02em">
+        <button id="btnSend">Send</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Pieces</h2>
+      <div class="btnrow" id="themeBtns"></div>
+    </div>
+    <div class="card">
+      <h2>Moves</h2>
+      <div class="hist" id="hist"></div>
+    </div>
+    <div class="card">
+      <h2>Captured</h2>
+      <div class="caps" id="capW"></div>
+      <div style="height:1px;background:rgba(201,162,39,.2);margin:8px 0"></div>
+      <div class="caps" id="capB"></div>
+    </div>
+    <div class="card legend">
+      ស្តេច Sdach (King) · នាង Neang · គោល Koul · សេះ Ses · ទូក Tuk · ត្រី Trey<br>
+      Pawns promote on the sixth rank. Special first moves — the King's Ses-leap and the Neang's two-square step — are allowed only before any piece has been captured, and the King must also never have been checked.
+    </div>
+  </div>
+</main>
+
+<footer>CamChess · Royal Lacquer edition · Made in Phnom Penh</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.2/peerjs.min.js"></script>
+<script>
+/* ---------- pure game logic (DOM-free) ---------- */
+const W='w', Bk='b';
+const VALS={P:100,X:180,Q:170,S:260,N:300,R:500,K:0};
+const KJ=[[1,2],[1,-2],[-1,2],[-1,-2],[2,1],[2,-1],[-2,1],[-2,-1]];
+const DIAG=[[1,1],[1,-1],[-1,1],[-1,-1]], ORTH=[[1,0],[-1,0],[0,1],[0,-1]];
+
+function initBoard(){
+  const bd=Array.from({length:8},()=>Array(8).fill(null));
+  const backW=['R','N','S','K','Q','S','N','R'];
+  const backB=['R','N','S','Q','K','S','N','R'];
+  for(let c=0;c<8;c++){
+    bd[0][c]={t:backW[c],c:W,m:0};
+    bd[2][c]={t:'P',c:W,m:0};
+    bd[5][c]={t:'P',c:Bk,m:0};
+    bd[7][c]={t:backB[c],c:Bk,m:0};
+  }
+  return bd;
+}
+const inB=(r,c)=>r>=0&&r<8&&c>=0&&c<8;
+const fwd=s=>s===W?1:-1;
+
+function noCaptures(bd){
+  let n=0;
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){ if(bd[r][c]) n++; }
+  return n===32;
+}
+function pieceMoves(bd,r,c,checkedFlags,attacksOnly){
+  const p=bd[r][c], s=p.c, f=fwd(s), out=[];
+  const push=(rr,cc)=>{ if(!inB(rr,cc))return; const q=bd[rr][cc]; if(!q||q.c!==s) out.push([rr,cc]); };
+  if(p.t==='P'){
+    if(!attacksOnly && inB(r+f,c) && !bd[r+f][c]) out.push([r+f,c]);
+    for(const dc of [-1,1]){ const rr=r+f, cc=c+dc;
+      if(inB(rr,cc)){ const q=bd[rr][cc];
+        if(attacksOnly){ out.push([rr,cc]); } else if(q&&q.c!==s) out.push([rr,cc]); } }
+  } else if(p.t==='Q'||p.t==='X'){
+    for(const d of DIAG) push(r+d[0],c+d[1]);
+    if(!attacksOnly && p.t==='Q' && p.m===0 && noCaptures(bd)){
+      const r1=r+f, r2=r+2*f;
+      if(inB(r2,c)&&!bd[r1][c]&&!bd[r2][c]) out.push([r2,c]);
+    }
+  } else if(p.t==='S'){
+    for(const d of DIAG) push(r+d[0],c+d[1]);
+    push(r+f,c);
+  } else if(p.t==='N'){
+    for(const d of KJ) push(r+d[0],c+d[1]);
+  } else if(p.t==='R'){
+    for(const d of ORTH){ let rr=r+d[0],cc=c+d[1];
+      while(inB(rr,cc)){ const q=bd[rr][cc];
+        if(!q){out.push([rr,cc]);} else {if(q.c!==s)out.push([rr,cc]); break;}
+        rr+=d[0]; cc+=d[1]; } }
+  } else if(p.t==='K'){
+    for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){ if(dr||dc) push(r+dr,c+dc); }
+    if(!attacksOnly && p.m===0 && !checkedFlags[s] && noCaptures(bd)){
+      for(const d of KJ){ const rr=r+d[0],cc=c+d[1];
+        if(inB(rr,cc)&&!bd[rr][cc]) out.push([rr,cc]); }
+    }
+  }
+  return out;
+}
+
+function findKing(bd,s){
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=bd[r][c]; if(p&&p.t==='K'&&p.c===s)return[r,c];}
+  return null;
+}
+function attacked(bd,r,c,by){
+  for(let rr=0;rr<8;rr++)for(let cc=0;cc<8;cc++){
+    const p=bd[rr][cc]; if(!p||p.c!==by)continue;
+    const ms=pieceMoves(bd,rr,cc,{w:true,b:true},true);
+    for(const m of ms) if(m[0]===r&&m[1]===c) return true;
+  }
+  return false;
+}
+function apply(bd,mv){
+  const [r1,c1,r2,c2]=mv;
+  const p=bd[r1][c1], cap=bd[r2][c2];
+  const u={mv,cap,prevT:p.t,prevM:p.m};
+  bd[r2][c2]=p; bd[r1][c1]=null; p.m++;
+  if(p.t==='P'){ const promo=p.c===W?5:2; if(r2===promo) p.t='X'; }
+  return u;
+}
+function undoMove(bd,u){
+  const [r1,c1,r2,c2]=u.mv, p=bd[r2][c2];
+  p.t=u.prevT; p.m=u.prevM;
+  bd[r1][c1]=p; bd[r2][c2]=u.cap;
+}
+function legalMoves(bd,s,checkedFlags){
+  const out=[];
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+    const p=bd[r][c]; if(!p||p.c!==s)continue;
+    for(const m of pieceMoves(bd,r,c,checkedFlags,false)){
+      const mv=[r,c,m[0],m[1]];
+      const u=apply(bd,mv);
+      const k=findKing(bd,s);
+      const bad=attacked(bd,k[0],k[1],s===W?Bk:W);
+      undoMove(bd,u);
+      if(!bad) out.push(mv);
+    }
+  }
+  return out;
+}
+function inCheck(bd,s){ const k=findKing(bd,s); return attacked(bd,k[0],k[1],s===W?Bk:W); }
+
+function evalBoard(bd){
+  let sc=0;
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+    const p=bd[r][c]; if(!p)continue;
+    let v=VALS[p.t];
+    if(p.t==='P') v+= (p.c===W? r-2 : 5-r)*6;
+    const ctr=(3.5-Math.abs(3.5-c))+(3.5-Math.abs(3.5-r));
+    v+=ctr*2;
+    sc+= p.c===W? v : -v;
+  }
+  return sc;
+}
+function search(bd,depth,alpha,beta,s,checkedFlags){
+  if(depth===0) return evalBoard(bd);
+  const moves=legalMoves(bd,s,checkedFlags);
+  if(moves.length===0){
+    if(inCheck(bd,s)) return s===W? -99999-depth : 99999+depth;
+    return 0;
+  }
+  moves.sort((a,b)=>{
+    const ca=bd[a[2]][a[3]]?VALS[bd[a[2]][a[3]].t]:0;
+    const cb=bd[b[2]][b[3]]?VALS[bd[b[2]][b[3]].t]:0;
+    return cb-ca;
+  });
+  if(s===W){
+    let best=-Infinity;
+    for(const mv of moves){
+      const u=apply(bd,mv);
+      best=Math.max(best,search(bd,depth-1,alpha,beta,Bk,checkedFlags));
+      undoMove(bd,u);
+      alpha=Math.max(alpha,best); if(beta<=alpha)break;
+    }
+    return best;
+  } else {
+    let best=Infinity;
+    for(const mv of moves){
+      const u=apply(bd,mv);
+      best=Math.min(best,search(bd,depth-1,alpha,beta,W,checkedFlags));
+      undoMove(bd,u);
+      beta=Math.min(beta,best); if(beta<=alpha)break;
+    }
+    return best;
+  }
+}
+function bestMove(bd,s,checkedFlags,depth){
+  const moves=legalMoves(bd,s,checkedFlags);
+  if(!moves.length) return null;
+  let best=null, bestV=s===W?-Infinity:Infinity;
+  moves.sort(()=>Math.random()-0.5);
+  for(const mv of moves){
+    const u=apply(bd,mv);
+    const v=search(bd,depth-1,-Infinity,Infinity,s===W?Bk:W,checkedFlags);
+    undoMove(bd,u);
+    if(s===W? v>bestV : v<bestV){ bestV=v; best=mv; }
+  }
+  return best;
+}
+/* ---------- end pure logic ---------- */
+
+/* ---------- UI ---------- */
+const THEMES={
+  lacquer:{name:'Royal Lacquer', w:'#F4EDE0', b:'#C9A227', sw:'rgba(20,18,15,.4)', sb:'rgba(20,18,15,.4)', P:{
+    K:'<circle cx="20" cy="6.5" r="2.6"/><path d="M20 10 L14.5 19 H25.5 Z"/><path d="M13 21 H27 L29.5 28 H10.5 Z"/><rect x="9" y="30" width="22" height="4" rx="1"/>',
+    Q:'<rect x="16.8" y="4" width="6.4" height="6.4" transform="rotate(45 20 7.2)"/><path d="M14 14 H26 L28.5 22 H11.5 Z"/><rect x="9.5" y="24" width="21" height="4" rx="1"/><rect x="11" y="30" width="18" height="3" rx="1"/>',
+    S:'<path d="M20 5 L11 26 H29 Z"/><rect x="9" y="28" width="22" height="4" rx="1"/>',
+    N:'<path d="M12 33 V25 Q12 13 22 10.5 L29 7 L26 15 Q29.5 17.5 29.5 25 V33 Z"/><circle cx="23.5" cy="13.5" r="1.4" fill="rgba(20,18,15,.55)" stroke="none"/>',
+    R:'<path d="M6 22 Q20 33 34 22 L30 17 H10 Z"/><rect x="16" y="10" width="8" height="6" rx="1"/><rect x="19" y="5" width="2" height="5"/>',
+    P:'<circle cx="20" cy="17" r="6.5"/><path d="M13 26 H27 L28.5 31 H11.5 Z"/>',
+    X:'<rect x="17.2" y="3.4" width="5.6" height="5.6" transform="rotate(45 20 6.2)"/><circle cx="20" cy="18" r="6.5"/><path d="M13 27 H27 L28.5 32 H11.5 Z"/>'
+  }},
+  angkor:{name:'Angkor Stone', w:'#F4EDE0', b:'#14120F', sw:'rgba(20,18,15,.35)', sb:'#C9A227', P:{
+    K:'<path d="M20 2 L21.8 7 H18.2 Z"/><path d="M15.5 9 H24.5 L26 15 H14 Z"/><path d="M13 17 H27 L28.8 23 H11.2 Z"/><path d="M10.5 25 H29.5 L31 30 H9 Z"/><rect x="8" y="32" width="24" height="3.5" rx="1"/>',
+    Q:'<path d="M20 4 Q27 12 25.5 20 Q24 26 20 27.5 Q16 26 14.5 20 Q13 12 20 4 Z"/><path d="M13 29.5 H27 L28.5 34 H11.5 Z"/>',
+    S:'<path d="M20 4 Q22 16 28 27 H12 Q18 16 20 4 Z"/><rect x="10" y="29" width="20" height="3.5" rx="1"/>',
+    N:'<path d="M11 32 L11 28 Q11 24 13.5 21.5 Q10 20.5 8 18.5 Q6.8 17.2 7.6 15.8 Q10 14.8 13.8 14.6 L15.2 9.8 L17.6 13.2 L20.6 10 L22 13.8 Q27.5 16.5 28.6 23 Q29.2 27.5 29.2 32 Z"/><rect x="8.5" y="32" width="23" height="3.5" rx="1"/><path d="M21 15.2 Q25.4 18 26.3 22.6" fill="none" stroke="#C9A227" stroke-width="1.2"/><circle cx="13.2" cy="17.6" r="1.3" fill="#C9A227" stroke="none"/>',
+    R:'<path d="M5 24 Q4 18 8 14 L9.5 17 Q7 19.5 7 23 Z"/><path d="M35 24 Q36 18 32 14 L30.5 17 Q33 19.5 33 23 Z"/><path d="M6 24 Q20 33 34 24 L31.5 19.5 H8.5 Z"/><rect x="17" y="12.5" width="6" height="5.5"/><path d="M15.5 12.5 H24.5 L20 8 Z"/>',
+    P:'<path d="M9 20 Q15 12.5 23 13.5 Q30 15 33.5 20 Q30 25 23 26.5 Q15 27.5 9 20 Z"/><path d="M9 20 L4 14.5 L5.5 20 L4 25.5 Z"/><circle cx="27" cy="18.5" r="1.4" fill="#C9A227" stroke="none"/>',
+    X:'<rect x="17.8" y="2.8" width="4.4" height="4.4" transform="rotate(45 20 5)"/><g transform="translate(0 2.5)"><path d="M9 20 Q15 12.5 23 13.5 Q30 15 33.5 20 Q30 25 23 26.5 Q15 27.5 9 20 Z"/><path d="M9 20 L4 14.5 L5.5 20 L4 25.5 Z"/><circle cx="27" cy="18.5" r="1.4" fill="#C9A227" stroke="none"/></g>'
+  }},
+  classic:{name:'Classic Wood', w:'#F4EDE0', b:'#4A2C1A', sw:'rgba(20,18,15,.35)', sb:'rgba(201,162,39,.55)', P:{
+    K:'<circle cx="20" cy="5.5" r="2.8"/><path d="M17.5 8.5 H22.5 L23.5 13 H16.5 Z"/><path d="M16 14.5 H24 L27 27 H13 Z"/><rect x="12.5" y="28" width="15" height="2.5" rx="1.25"/><ellipse cx="20" cy="33" rx="10" ry="3"/>',
+    Q:'<circle cx="20" cy="7" r="3"/><path d="M16.5 11 H23.5 L26.5 25 H13.5 Z"/><rect x="13" y="26.5" width="14" height="2.2" rx="1.1"/><ellipse cx="20" cy="31.5" rx="9.5" ry="3"/>',
+    S:'<path d="M15 9 L25.5 6.5 L27 24 H13 Z"/><rect x="12" y="25.5" width="16" height="2.4" rx="1.2"/><ellipse cx="20" cy="31.5" rx="10" ry="3"/>',
+    N:'<path d="M12 30 V24 Q12 13 22 10.5 L29 7 L26 15 Q29.5 17 29.5 24 V30 Z"/><ellipse cx="20.5" cy="32.5" rx="10" ry="2.8"/>',
+    R:'<path d="M6 25 Q20 33 34 25 L31 20 H9 Z"/><rect x="9" y="18" width="22" height="2" rx="1"/>',
+    P:'<path d="M12 27 Q12 16 20 16 Q28 16 28 27 Z"/><ellipse cx="20" cy="29.5" rx="9" ry="2.6"/>',
+    X:'<circle cx="20" cy="11.5" r="2.6"/><path d="M12.5 29 Q12.5 18.5 20 18.5 Q27.5 18.5 27.5 29 Z"/><ellipse cx="20" cy="31.5" rx="9" ry="2.5"/>'
+  }},
+  minimal:{name:'Minimal', w:'#F4EDE0', b:'#C9A227', sw:'rgba(20,18,15,.35)', sb:'rgba(20,18,15,.35)', P:{
+    K:'<circle cx="20" cy="7" r="3"/><path d="M20 12 L12 32 H28 Z"/>',
+    Q:'<rect x="14.5" y="14.5" width="11" height="11" transform="rotate(45 20 20)"/>',
+    S:'<path d="M20 8 L11 30 H29 Z"/>',
+    N:'<path d="M13 30 L19 10 L27 14 L21 30 Z"/>',
+    R:'<path d="M8 26 Q20 32 32 26 L30 20 H10 Z"/>',
+    P:'<circle cx="20" cy="22" r="6"/>',
+    X:'<rect x="17.5" y="8.5" width="5" height="5" transform="rotate(45 20 11)"/><circle cx="20" cy="23" r="5.5"/>'
+  }},
+  glyphs:{name:'Classic Glyphs', w:'#F4EDE0', b:'#14120F', sw:'rgba(20,18,15,.55)', sb:'#C9A227',
+    G:{K:'\u265A',Q:'\u265B',S:'\u265D',N:'\u265E',R:'\u265C',P:'\u265F',X:'\u265B'}
+  }
+};
+THEMES.d3={name:'3D Glyphs', d3:true, G:THEMES.glyphs.G, w:'#F7F1E4', b:'#D9B440', sw:'', sb:''};
+let theme='d3';
+try{ const t=localStorage.getItem('camchess-theme'); if(t&&THEMES[t]) theme=t; }catch(e){}
+const KH={K:'ស្តេច',Q:'នាង',S:'គោល',N:'សេះ',R:'ទូក',P:'ត្រី',X:'នាង'};
+const EN={K:'Sdach',Q:'Neang',S:'Koul',N:'Ses',R:'Tuk',P:'Trey',X:'Neang'};
+
+let board, turn, checkedFlags, history, vsAI, over, sel, legalCache;
+let onlineMode=false, myColor=null, peer=null, net=null;
+let isHost=false, myRole=null, spectators=[], oppName='';
+let vCall=null, vStream=null, vIncoming=null;
+let tc=0, clocks={w:0,b:0}, clockRunning=false, aiDepth=3, repMap={};
+let counting={active:false,escaping:null,count:0,limit:0};
+let moveTc=0, moveClock=0;
+const boardEl=document.getElementById('board'), statusEl=document.getElementById('status'),
+      histEl=document.getElementById('hist'), sealEl=document.getElementById('seal'),
+      capW=document.getElementById('capW'), capB=document.getElementById('capB');
+
+function posKey(){
+  let s=turn;
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=board[r][c]; s+=p?p.c+p.t:'-';}
+  return s;
+}
+function fmtT(sec){
+  sec=Math.max(0,Math.ceil(sec));
+  return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
+}
+function updateClockUI(){
+  const box=document.getElementById('clocks');
+  if(!tc){box.style.display='none';return;}
+  box.style.display='flex';
+  const cw=document.getElementById('clkW'), cb=document.getElementById('clkB');
+  cw.textContent='Gold '+fmtT(clocks.w); cb.textContent='Ivory '+fmtT(clocks.b);
+  cw.className='clk'+(turn===W&&!over?' act':'')+(clocks.w<=30?' low':'');
+  cb.className='clk'+(turn===Bk&&!over?' act':'')+(clocks.b<=30?' low':'');
+}
+function sidePieces(s){let n=0;for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=board[r][c];if(p&&p.c===s)n++;}return n;}
+function totalPieces(){let n=0;for(let r=0;r<8;r++)for(let c=0;c<8;c++){if(board[r][c])n++;}return n;}
+function anyTrey(){for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=board[r][c];if(p&&p.t==='P')return true;}return false;}
+function countLimit(chasing){
+  let R=0,S=0,N=0;
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+    const p=board[r][c]; if(!p||p.c!==chasing)continue;
+    if(p.t==='R')R++; else if(p.t==='S')S++; else if(p.t==='N')N++;
+  }
+  if(R>=2)return 8;
+  if(R===1)return 16;
+  if(S>=2)return 22;
+  if(N>=2)return 32;
+  if(S===1)return 44;
+  return 64;
+}
+function updateCounting(moverSide){
+  if(counting.active){
+    if(moverSide===counting.escaping){
+      counting.count++;
+      if(counting.count>=counting.limit) return 'draw';
+    }
+    return null;
+  }
+  if(anyTrey()) return null;
+  let bare=null;
+  if(sidePieces(W)===1) bare=W;
+  else if(sidePieces(Bk)===1) bare=Bk;
+  if(!bare) return null;
+  const chasing= bare===W? Bk : W;
+  counting={active:true, escaping:bare, count:totalPieces(), limit:countLimit(chasing)};
+  return null;
+}
+function updateMoveClockUI(){
+  const box=document.getElementById('moveClockBox');
+  if(!moveTc||vsAI){box.style.display='none';return;}
+  box.style.display='flex';
+  const m=document.getElementById('clkM');
+  m.textContent='Move '+fmtT(moveClock);
+  m.className='clk act'+(moveClock<=10?' low':'');
+}
+function showWin(title,kh,sub){
+  const ov=document.getElementById('winOverlay');
+  document.getElementById('winTitle').textContent=title;
+  document.getElementById('winKh').textContent=kh;
+  document.getElementById('winSub').textContent=sub;
+  ov.style.display='flex';
+  const colors=['#C9A227','#C8A27A','#F4EDE0'];
+  for(let i=0;i<36;i++){
+    const d=document.createElement('div');
+    d.className='cf';
+    d.style.left=(Math.random()*98)+'%';
+    d.style.background=colors[i%3];
+    if(i%2) d.style.transform='rotate(45deg)';
+    d.style.animationDuration=(2.2+Math.random()*2.2)+'s';
+    d.style.animationDelay=(Math.random()*0.9)+'s';
+    ov.appendChild(d);
+    setTimeout(()=>d.remove(),5500);
+  }
+}
+function hideWin(){
+  const ov=document.getElementById('winOverlay');
+  ov.style.display='none';
+  ov.querySelectorAll('.cf').forEach(x=>x.remove());
+}
+function newGame(){
+  board=initBoard(); turn=W; checkedFlags={w:false,b:false};
+  history=[]; over=false; sel=null; legalCache=legalMoves(board,turn,checkedFlags);
+  clocks={w:tc,b:tc}; clockRunning=false;
+  moveClock=moveTc;
+  counting={active:false,escaping:null,count:0,limit:0};
+  repMap={}; repMap[posKey()]=1;
+  hideOffer(); resetResignBtn(); hideWin();
+  updateClockUI(); updateMoveClockUI();
+  render(); setStatus();
+}
+function sqName(r,c){ return 'abcdefgh'[c]+(r+1); }
+function pieceSVG(p){
+  const T=THEMES[theme];
+  if(T.d3){
+    return '<div class="g3 '+(p.c===W?'g3w':'g3b')+'">'+(p.t==='X'?'<span class="g3x">\u25C6</span>':'')+'<span>'+T.G[p.t]+'</span></div>';
+  }
+  const fill=p.c===W?T.w:T.b, st=p.c===W?T.sw:T.sb;
+  if(T.G){
+    const small=p.t==='X';
+    let s='<svg viewBox="0 0 40 40">';
+    if(small) s+='<rect x="17.9" y="2.9" width="4.2" height="4.2" transform="rotate(45 20 5)" fill="#C9A227"/>';
+    s+='<text x="20" y="'+(small?33:32)+'" text-anchor="middle" font-size="'+(small?26:31)+'" font-family="Georgia,\'Times New Roman\',serif" fill="'+fill+'" stroke="'+st+'" stroke-width="1.1" style="paint-order:stroke">'+T.G[p.t]+'</text></svg>';
+    return s;
+  }
+  return '<svg viewBox="0 0 40 40"><g fill="'+fill+'" stroke="'+st+'" stroke-width="1">'+T.P[p.t]+'</g></svg>';
+}
+function render(){
+  boardEl.innerHTML='';
+  const last=history.length?history[history.length-1].u.mv:null;
+  const chk = inCheck(board,turn) ? findKing(board,turn) : null;
+  const flip=onlineMode&&myColor===Bk;
+  const rs=flip?[0,1,2,3,4,5,6,7]:[7,6,5,4,3,2,1,0];
+  const cs=flip?[7,6,5,4,3,2,1,0]:[0,1,2,3,4,5,6,7];
+  document.getElementById('filesRow').innerHTML=cs.map(c=>'<span>'+'abcdefgh'[c]+'</span>').join('');
+  document.getElementById('ranksCol').innerHTML=rs.map(r=>'<span>'+(r+1)+'</span>').join('');
+  for(const r of rs)for(const c of cs){
+    const d=document.createElement('div');
+    d.className='sq '+(((r+c)%2)?'light':'dark');
+    d.dataset.r=r; d.dataset.c=c;
+    const p=board[r][c];
+    if(p) d.insertAdjacentHTML('beforeend',pieceSVG(p));
+    if(last&&((last[0]===r&&last[1]===c)||(last[2]===r&&last[3]===c))) d.classList.add('last');
+    if(sel&&sel[0]===r&&sel[1]===c) d.classList.add('sel');
+    if(chk&&chk[0]===r&&chk[1]===c) d.classList.add('checked');
+    if(sel){
+      for(const mv of legalCache){
+        if(mv[0]===sel[0]&&mv[1]===sel[1]&&mv[2]===r&&mv[3]===c){
+          d.insertAdjacentHTML('beforeend', board[r][c]?'<span class="ring"></span>':'<span class="dot"></span>');
+        }
+      }
+    }
+    d.addEventListener('click',onSquare);
+    boardEl.appendChild(d);
+  }
+  capW.innerHTML=''; capB.innerHTML='';
+  for(const h of history){ if(h.u.cap){ (h.u.cap.c===W?capW:capB).insertAdjacentHTML('beforeend',pieceSVG(h.u.cap)); } }
+}
+function setStatus(msg){
+  if(msg){ statusEl.innerHTML=msg; return; }
+  const side= turn===W? 'Gold' : 'Ivory';
+  const kh= turn===W? 'វេនមាស' : 'វេនស';
+  let t=(vsAI&&turn===Bk)?'Claude of Angkor is thinking…':side+' to move';
+  if(onlineMode&&myColor) t+= turn===myColor?' — you':' — opponent';
+  if(counting.active) t+=' · count '+counting.count+' / '+counting.limit;
+  if(inCheck(board,turn)) t+=' — check';
+  statusEl.innerHTML=t+'<span class="kh">'+kh+'</span>';
+}
+function onSquare(e){
+  if(over) return;
+  if(vsAI&&turn===Bk) return;
+  if(onlineMode&&(!net||turn!==myColor)) return;
+  const r=+e.currentTarget.dataset.r, c=+e.currentTarget.dataset.c;
+  if(sel){
+    const mv=legalCache.find(m=>m[0]===sel[0]&&m[1]===sel[1]&&m[2]===r&&m[3]===c);
+    if(mv){ makeMove(mv); return; }
+  }
+  const p=board[r][c];
+  sel=(p&&p.c===turn)?[r,c]:null;
+  render();
+}
+function makeMove(mv,remote){
+  const p=board[mv[0]][mv[1]];
+  const label=EN[p.t], khl=KH[p.t];
+  const u=apply(board,mv);
+  hideOffer();
+  const promoted=(u.prevT==='P'&&board[mv[2]][mv[3]].t==='X');
+  history.push({u,side:turn});
+  if(onlineMode&&!remote){ broadcast({type:'move',mv}); }
+  const n=history.length;
+  histEl.insertAdjacentHTML('beforeend',
+    '<div><span class="n">'+n+'.</span><span class="kh">'+khl+'</span><span>'+label+' '+sqName(mv[0],mv[1])+' → '+sqName(mv[2],mv[3])+(u.cap?' ×':'')+(promoted?' ♦':'')+'</span></div>');
+  histEl.scrollTop=histEl.scrollHeight;
+  turn = turn===W? Bk : W;
+  if(inCheck(board,turn)) checkedFlags[turn]=true;
+  sel=null;
+  if(tc) clockRunning=true;
+  legalCache=legalMoves(board,turn,checkedFlags);
+  render();
+  updateClockUI();
+  if(legalCache.length===0){
+    over=true; updateClockUI();
+    if(inCheck(board,turn)){
+      const winner= turn===W? 'Ivory' : 'Gold';
+      setStatus('Checkmate — '+winner+' wins<span class="kh">អុកស្លាប់</span>');
+      let sub=winner+' is Winner';
+      if(onlineMode&&myColor){
+        const me= myColor===W? 'Gold' : 'Ivory';
+        sub+= winner===me? ' — You win!' : ' — You lose';
+      }
+      showWin('CHECKMATE','អុកស្លាប់ · អ្នកឈ្នះ',sub);
+    } else {
+      setStatus('Draw — no legal moves<span class="kh">ស្មើគ្នា</span>');
+    }
+    return;
+  }
+  const k=posKey();
+  history[history.length-1].k=k;
+  repMap[k]=(repMap[k]||0)+1;
+  if(repMap[k]>=3){
+    over=true; updateClockUI();
+    setStatus('Draw — threefold repetition<span class="kh">ស្មើគ្នា ដោយដើរដដែលៗ</span>');
+    return;
+  }
+  if(sidePieces(W)===1&&sidePieces(Bk)===1){
+    over=true; updateClockUI();
+    setStatus('Draw — only the two Kings remain<span class="kh">ស្មើគ្នា</span>');
+    return;
+  }
+  history[history.length-1].cnt={...counting};
+  const cres=updateCounting(history[history.length-1].side);
+  if(cres==='draw'){
+    over=true; updateClockUI();
+    setStatus('Draw — count reached '+counting.limit+'<span class="kh">ស្មើគ្នា ដោយរាប់ដល់កំណត់</span>');
+    return;
+  }
+  moveClock=moveTc;
+  updateMoveClockUI();
+  setStatus();
+  if(vsAI&&turn===Bk){
+    sealEl.classList.add('thinking');
+    setTimeout(()=>{
+      const mv2=bestMove(board,Bk,checkedFlags,aiDepth);
+      sealEl.classList.remove('thinking');
+      if(mv2) makeMove(mv2);
+    },60);
+  }
+}
+setInterval(()=>{
+  if(over||myRole==='spec') return;
+  if(clockRunning&&tc){
+    clocks[turn]-=0.25;
+    if(clocks[turn]<=0){
+      clocks[turn]=0; over=true; clockRunning=false;
+      const loser= turn===W? 'Gold' : 'Ivory';
+      const winner= turn===W? 'Ivory' : 'Gold';
+      setStatus(loser+' ran out of time — '+winner+' wins<span class="kh">អស់ម៉ោង</span>');
+    }
+    updateClockUI();
+  }
+  if(moveTc&&!vsAI&&(!onlineMode||net)){
+    moveClock-=0.25;
+    if(moveClock<=0){
+      moveClock=0; over=true;
+      const loser= turn===W? 'Gold' : 'Ivory';
+      const winner= turn===W? 'Ivory' : 'Gold';
+      setStatus(loser+' took too long to move — '+winner+' wins<span class="kh">អស់ម៉ោងដើរ</span>');
+      updateClockUI();
+    }
+    updateMoveClockUI();
+  }
+},250);
+function undoTurn(){
+  if(onlineMode) return;
+  if(!history.length||over&&false) return;
+  over=false;
+  const steps=(vsAI&&history.length>=2&&history[history.length-1].side===Bk)?2:1;
+  for(let i=0;i<steps&&history.length;i++){
+    const h=history.pop();
+    if(h.k&&repMap[h.k]) repMap[h.k]--;
+    if(h.cnt) counting={...h.cnt};
+    undoMove(board,h.u); turn=h.side;
+    histEl.lastElementChild&&histEl.lastElementChild.remove();
+  }
+  moveClock=moveTc;
+  sel=null; legalCache=legalMoves(board,turn,checkedFlags);
+  render(); setStatus();
+}
+document.getElementById('btnNew').addEventListener('click',()=>{
+  if(onlineMode&&!myColor) return;
+  newGame();
+  if(onlineMode){ broadcast({type:'newgame',tc,mt:moveTc}); onInfo(); }
+});
+document.getElementById('btnUndo').addEventListener('click',undoTurn);
+const btnAI=document.getElementById('btnAI'), btnTwo=document.getElementById('btnTwo'), btnOnline=document.getElementById('btnOnline');
+const onlineCard=document.getElementById('onlineCard'), onStatus=document.getElementById('onStatus');
+function setModeBtn(b){[btnAI,btnTwo,btnOnline].forEach(x=>x.classList.remove('on'));b.classList.add('on');}
+function teardownNet(){
+  onlineMode=false; myColor=null; myRole=null; isHost=false; oppName='';
+  stopVoice();
+  spectators.forEach(s=>{try{s.close();}catch(e){}}); spectators=[];
+  if(net){try{net.close();}catch(e){}}
+  if(peer){try{peer.destroy();}catch(e){}}
+  net=null; peer=null;
+  document.getElementById('btnUndo').disabled=false;
+  document.getElementById('chatCard').style.display='none';
+  document.getElementById('voiceRow').style.display='none';
+  document.getElementById('chatLog').innerHTML='';
+}
+btnAI.addEventListener('click',()=>{teardownNet();onlineCard.style.display='none';vsAI=true;setModeBtn(btnAI);document.getElementById('btnDraw').disabled=true;newGame();});
+btnTwo.addEventListener('click',()=>{teardownNet();onlineCard.style.display='none';vsAI=false;setModeBtn(btnTwo);document.getElementById('btnDraw').disabled=false;newGame();});
+btnOnline.addEventListener('click',()=>{
+  vsAI=false; setModeBtn(btnOnline); onlineCard.style.display='block';
+  document.getElementById('btnDraw').disabled=false;
+  onStatus.innerHTML='Create a game and share the code, or join with a friend\u2019s code.';
+});
+document.getElementById('btnAgain').addEventListener('click',()=>document.getElementById('btnNew').click());
+document.getElementById('btnDraw').disabled=true;
+function randCode(){const a='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<6;i++)s+=a[Math.floor(Math.random()*a.length)];return s;}
+function onInfo(){
+  if(myRole==='spec'){
+    onStatus.innerHTML='Watching <b style="color:var(--gold)">'+(oppName||'the host')+'</b>\u2019s game as a viewer. You can chat below.';
+    return;
+  }
+  const me=myColor===W?'Gold':'Ivory';
+  onStatus.innerHTML='Connected'+(oppName?' with <b style="color:var(--gold)">'+oppName+'</b>':'')+' — you play <b style="color:var(--gold)">'+me+'</b>.';
+}
+function beginOnline(){
+  onlineMode=true; vsAI=false;
+  document.getElementById('btnUndo').disabled=true;
+  document.getElementById('chatCard').style.display='block';
+  document.getElementById('voiceRow').style.display='flex';
+  newGame(); onInfo();
+}
+function broadcast(d,except){
+  if(net&&net!==except){ try{net.send(d);}catch(e){} }
+  spectators.forEach(s=>{ if(s!==except){ try{s.send(d);}catch(e){} } });
+}
+function myNameV(){
+  const v=document.getElementById('myName').value.trim();
+  return (v||'Player').slice(0,16);
+}
+function addChat(name,text){
+  const log=document.getElementById('chatLog');
+  const row=document.createElement('div');
+  const n=document.createElement('span'); n.className='n'; n.style.width='auto'; n.style.color='var(--gold)'; n.textContent=name+':';
+  const t=document.createElement('span'); t.textContent=' '+text;
+  row.appendChild(n); row.appendChild(t); log.appendChild(row);
+  log.scrollTop=log.scrollHeight;
+}
+function onData(c,d){
+  if(!d) return;
+  if(d.type==='move'){
+    if(!over&&c===net){ makeMove(d.mv,true); if(isHost) broadcast(d,c); }
+  }
+  else if(d.type==='chat'){
+    addChat(String(d.name||'?').slice(0,16), String(d.text||'').slice(0,200));
+    if(isHost) broadcast(d,c);
+  }
+  else if(d.type==='hello'){
+    if(c===net){ oppName=String(d.name||'Opponent').slice(0,16); onInfo(); }
+  }
+  else if(d.type==='newgame'&&c===net){
+    if(typeof d.tc==='number'){ tc=d.tc; syncTcButtons(); }
+    if(typeof d.mt==='number'){ moveTc=d.mt; syncMtButtons(); }
+    newGame(); onInfo();
+    if(isHost) broadcast(d,c);
+  }
+  else if(d.type==='welcome'){
+    if(typeof d.tc==='number'){ tc=d.tc; syncTcButtons(); }
+    if(typeof d.mt==='number'){ moveTc=d.mt; syncMtButtons(); }
+    myRole=d.role; oppName=String(d.name||'Host').slice(0,16);
+    myColor= d.role==='player'? Bk : null;
+    onlineMode=true;
+    document.getElementById('btnUndo').disabled=true;
+    newGame();
+    (d.moves||[]).forEach(mv=>makeMove(mv,true));
+    document.getElementById('chatCard').style.display='block';
+    document.getElementById('voiceRow').style.display= d.role==='player'?'flex':'none';
+    if(d.role==='player'&&net){ try{net.send({type:'hello',name:myNameV()});}catch(e){} }
+    onInfo();
+  }
+  else if(d.type==='drawOffer'&&!over&&c===net) showOffer((oppName||'Opponent')+' offers a draw · សុំស្មើ');
+  else if(d.type==='drawAccept'&&!over&&c===net) endDrawAgreed();
+  else if(d.type==='drawDecline'&&c===net){ onStatus.innerHTML='Draw offer declined.'; }
+  else if(d.type==='resign'&&!over&&c===net){
+    over=true; hideOffer(); updateClockUI();
+    const winner= myColor===W? 'Gold' : (myColor===Bk? 'Ivory' : (turn===W?'Ivory':'Gold'));
+    setStatus((oppName||'Opponent')+' resigned — '+winner+' wins<span class="kh">គូប្រកួតចុះចាញ់</span>');
+    if(isHost) broadcast(d,c);
+  }
+}
+function bindConn(c){
+  c.on('data',d=>onData(c,d));
+  c.on('close',()=>{
+    if(c===net){ onlineMode=false; stopVoice(); onStatus.innerHTML=(oppName||'Opponent')+' disconnected.'; }
+    else { const i=spectators.indexOf(c); if(i>=0) spectators.splice(i,1); }
+  });
+}
+function setVoiceBtn(t){ document.getElementById('btnVoice').textContent=t; }
+function stopVoice(){
+  if(vCall){ try{vCall.close();}catch(e){} }
+  if(vStream){ try{vStream.getTracks().forEach(t=>t.stop());}catch(e){} }
+  vCall=null; vStream=null; vIncoming=null; setVoiceBtn('Start voice');
+}
+function wireCall(call){
+  vCall=call;
+  call.on('stream',st=>{ document.getElementById('remoteAudio').srcObject=st; setVoiceBtn('End voice'); });
+  call.on('close',stopVoice);
+  call.on('error',stopVoice);
+}
+function attachCallHandler(){
+  peer.on('call',c=>{
+    if(myRole==='spec'||!net){ try{c.close();}catch(e){} return; }
+    vIncoming=c; setVoiceBtn('Accept voice');
+    onStatus.innerHTML=(oppName||'Opponent')+' wants to talk — press <b>Accept voice</b>.';
+  });
+}
+function showOffer(msg){
+  document.getElementById('offerMsg').textContent=msg;
+  document.getElementById('offerBox').style.display='block';
+}
+function hideOffer(){ document.getElementById('offerBox').style.display='none'; }
+function endDrawAgreed(){
+  over=true; hideOffer(); updateClockUI();
+  setStatus('Draw by agreement<span class="kh">ស្មើគ្នា ដោយព្រមព្រៀង</span>');
+}
+let resignArmed=false, resignTimer=null;
+function resetResignBtn(){
+  resignArmed=false;
+  const b=document.getElementById('btnResign');
+  if(b) b.textContent='Resign';
+  if(resignTimer){clearTimeout(resignTimer); resignTimer=null;}
+}
+document.getElementById('btnDraw').addEventListener('click',()=>{
+  if(over||vsAI) return;
+  if(onlineMode&&!myColor) return;
+  if(onlineMode){
+    if(!net) return;
+    try{net.send({type:'drawOffer'});}catch(e){}
+    onStatus.innerHTML='Draw offered — waiting for opponent…';
+  } else {
+    const who= turn===W? 'Gold' : 'Ivory';
+    showOffer(who+' offers a draw · សុំស្មើ');
+  }
+});
+document.getElementById('btnAcceptDraw').addEventListener('click',()=>{
+  if(over) return;
+  if(onlineMode&&net){ try{net.send({type:'drawAccept'});}catch(e){} }
+  endDrawAgreed();
+});
+document.getElementById('btnDeclineDraw').addEventListener('click',()=>{
+  hideOffer();
+  if(onlineMode&&net){ try{net.send({type:'drawDecline'});}catch(e){} }
+});
+document.getElementById('btnResign').addEventListener('click',()=>{
+  if(over) return;
+  if(onlineMode&&!myColor) return;
+  const b=document.getElementById('btnResign');
+  if(!resignArmed){
+    resignArmed=true; b.textContent='Confirm resign?';
+    resignTimer=setTimeout(resetResignBtn,4000);
+    return;
+  }
+  resetResignBtn();
+  const resigner= onlineMode? myColor : (vsAI? W : turn);
+  over=true; hideOffer(); updateClockUI();
+  const rn= resigner===W? 'Gold' : 'Ivory';
+  const wn= resigner===W? 'Ivory' : 'Gold';
+  setStatus(rn+' resigned — '+wn+' wins<span class="kh">ចុះចាញ់</span>');
+  if(onlineMode&&net){ try{net.send({type:'resign'});}catch(e){} }
+});
+function syncTcButtons(){
+  document.querySelectorAll('#tcRow button').forEach(b=>{
+    b.classList.toggle('on', +b.dataset.tc===tc);
+  });
+}
+function syncMtButtons(){
+  document.querySelectorAll('#mtRow button').forEach(b=>{
+    b.classList.toggle('on', +b.dataset.mt===moveTc);
+  });
+}
+document.querySelectorAll('#mtRow button').forEach(b=>{
+  b.addEventListener('click',()=>{
+    if(onlineMode&&myColor!==W){ onStatus.innerHTML='Only the host sets the move limit.'; return; }
+    moveTc=+b.dataset.mt; syncMtButtons(); newGame();
+    if(onlineMode){ broadcast({type:'newgame',tc,mt:moveTc}); onInfo(); }
+  });
+});
+document.querySelectorAll('#tcRow button').forEach(b=>{
+  b.addEventListener('click',()=>{
+    if(onlineMode&&myColor!==W){ onStatus.innerHTML='Only the host sets the clock.'; return; }
+    tc=+b.dataset.tc; syncTcButtons(); newGame();
+    if(onlineMode){ broadcast({type:'newgame',tc,mt:moveTc}); onInfo(); }
+  });
+});
+document.querySelectorAll('#aiRow button').forEach(b=>{
+  b.addEventListener('click',()=>{
+    aiDepth=+b.dataset.d;
+    document.querySelectorAll('#aiRow button').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');
+  });
+});
+document.getElementById('btnHost').addEventListener('click',()=>{
+  if(typeof Peer==='undefined'){onStatus.innerHTML='Online library failed to load — check your connection and reload the page.';return;}
+  teardownNet();
+  const code=randCode();
+  onStatus.innerHTML='Creating room…';
+  isHost=true; myRole='player';
+  peer=new Peer('camchess-'+code);
+  attachCallHandler();
+  peer.on('open',()=>{ onStatus.innerHTML='Room code: <b style="color:var(--gold);letter-spacing:.18em;font-size:17px">'+code+'</b><br>Invite friends with it — the first to join plays, everyone after watches.'; });
+  peer.on('connection',c=>{
+    c.on('open',()=>{
+      if(!net){
+        net=c; myColor=W;
+        if(!moveTc){ moveTc=60; syncMtButtons(); }
+        bindConn(c);
+        beginOnline();
+        try{c.send({type:'welcome', role:'player', tc, mt:moveTc, name:myNameV(), moves:[]});}catch(e){}
+      } else {
+        spectators.push(c);
+        bindConn(c);
+        try{c.send({type:'welcome', role:'spec', tc, mt:moveTc, name:myNameV(), moves:history.map(h=>h.u.mv)});}catch(e){}
+        addChat('·','A viewer joined ('+spectators.length+' watching)');
+        broadcast({type:'chat',name:'·',text:'A viewer joined ('+spectators.length+' watching)'},c);
+      }
+    });
+  });
+  peer.on('error',e=>{ onStatus.innerHTML='Connection error ('+e.type+'). Try creating again.'; });
+});
+document.getElementById('btnJoin').addEventListener('click',()=>{
+  if(typeof Peer==='undefined'){onStatus.innerHTML='Online library failed to load — check your connection and reload the page.';return;}
+  const code=document.getElementById('joinCode').value.trim().toUpperCase();
+  if(code.length<4){onStatus.innerHTML='Enter the room code first.';return;}
+  teardownNet();
+  isHost=false;
+  onStatus.innerHTML='Joining '+code+'…';
+  peer=new Peer();
+  attachCallHandler();
+  peer.on('open',()=>{
+    net=peer.connect('camchess-'+code,{reliable:true});
+    bindConn(net);
+    net.on('open',()=>{ onStatus.innerHTML='Connected — waiting for game info…'; });
+  });
+  peer.on('error',e=>{ onStatus.innerHTML='Could not join ('+e.type+'). Check the code and try again.'; });
+});
+try{ const nm=localStorage.getItem('camchess-name'); if(nm) document.getElementById('myName').value=nm; }catch(e){}
+document.getElementById('myName').addEventListener('input',e=>{ try{localStorage.setItem('camchess-name',e.target.value);}catch(err){} });
+function sendChat(){
+  const inp=document.getElementById('chatIn');
+  const t=inp.value.trim();
+  if(!t||!peer) return;
+  addChat(myNameV()+' (you)',t);
+  broadcast({type:'chat',name:myNameV(),text:t});
+  inp.value='';
+}
+document.getElementById('btnSend').addEventListener('click',sendChat);
+document.getElementById('chatIn').addEventListener('keydown',e=>{ if(e.key==='Enter') sendChat(); });
+document.getElementById('btnVoice').addEventListener('click',()=>{
+  if(vCall){ stopVoice(); return; }
+  if(vIncoming){
+    navigator.mediaDevices.getUserMedia({audio:true}).then(s=>{
+      vStream=s; const c=vIncoming; vIncoming=null; c.answer(s); wireCall(c);
+    }).catch(()=>{ onStatus.innerHTML='Microphone unavailable or permission denied.'; });
+    return;
+  }
+  if(!net||!peer) return;
+  navigator.mediaDevices.getUserMedia({audio:true}).then(s=>{
+    vStream=s; setVoiceBtn('Calling…');
+    wireCall(peer.call(net.peer,s));
+  }).catch(()=>{ onStatus.innerHTML='Microphone unavailable or permission denied.'; });
+});
+const themeBtnsEl=document.getElementById('themeBtns');
+for(const id in THEMES){
+  const b=document.createElement('button');
+  b.textContent=THEMES[id].name;
+  if(id===theme) b.classList.add('on');
+  b.addEventListener('click',()=>{
+    theme=id;
+    try{ localStorage.setItem('camchess-theme',id); }catch(e){}
+    themeBtnsEl.querySelectorAll('button').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');
+    render();
+  });
+  themeBtnsEl.appendChild(b);
+}
+vsAI=true;
+newGame();
+</script>
+<script>
+if('serviceWorker' in navigator){
+  addEventListener('load',()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); });
+}
+</script>
+</body>
+</html>
